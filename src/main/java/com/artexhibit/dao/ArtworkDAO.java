@@ -62,18 +62,6 @@ public class ArtworkDAO implements Repository<Artwork> {
         return null;
     }
 
-    public void markAsSold(int artworkId) throws DatabaseException {
-        String sql = "UPDATE artworks SET status = 'SOLD' WHERE art_id = ?";
-
-        try (Connection con = DBConnection.getInstance().getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, artworkId);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            throw new DatabaseException("Error marking artwork as sold.", e);
-        }
-    }
-
     public List<Artwork> getAllArtworks() throws DatabaseException {
         return fetchArtworks("SELECT * FROM artworks ORDER BY created_at DESC", null);
     }

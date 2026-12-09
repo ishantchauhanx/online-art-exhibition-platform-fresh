@@ -3,6 +3,7 @@ package com.artexhibit.controller;
 import com.artexhibit.dao.UserDAO;
 import com.artexhibit.exception.DatabaseException;
 import com.artexhibit.model.User;
+import com.artexhibit.util.PasswordUtil;
 import com.artexhibit.util.ValidationUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -12,6 +13,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
+import java.util.Locale;
 
 @WebServlet("/register")
 public class RegisterServlet extends HttpServlet {
@@ -32,6 +34,13 @@ public class RegisterServlet extends HttpServlet {
             return;
         }
 
+        role = role.toUpperCase(Locale.ROOT);
+        if (!"ARTIST".equals(role) && !"ENTHUSIAST".equals(role)) {
+            request.setAttribute("error", "Choose a valid account role.");
+            request.getRequestDispatcher("/register.jsp").forward(request, response);
+            return;
+        }
+
         if (!ValidationUtil.isValidEmail(email)) {
             request.setAttribute("error", "Please enter a valid email address.");
             request.getRequestDispatcher("/register.jsp").forward(request, response);
@@ -39,7 +48,7 @@ public class RegisterServlet extends HttpServlet {
         }
 
         if (!ValidationUtil.isValidPassword(password)) {
-            request.setAttribute("error", "Password must be at least 6 characters long.");
+            request.setAttribute("error", "Password must be 6 or more characters and at most 72 UTF-8 bytes.");
             request.getRequestDispatcher("/register.jsp").forward(request, response);
             return;
         }
@@ -56,11 +65,16 @@ public class RegisterServlet extends HttpServlet {
             User user = new User();
             user.setName(name);
             user.setEmail(email);
-            user.setPassword(password);
-            user.setRole(role.toUpperCase());
+            user.setPassword(PasswordUtil.hash(password));
+            user.setRole(role);
 
             userDAO.registerUser(user);
 
+            user.setPassword(null);
+            HttpSession existingSession = request.getSession(false);
+            if (existingSession != null) {
+                existingSession.invalidate();
+            }
             HttpSession session = request.getSession(true);
             session.setAttribute("user", user);
 

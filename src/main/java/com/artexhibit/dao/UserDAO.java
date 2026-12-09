@@ -8,6 +8,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,13 +18,22 @@ public class UserDAO implements Repository<User> {
         String sql = "INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)";
 
         try (Connection con = DBConnection.getInstance().getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
+             PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
             ps.setString(1, user.getName());
             ps.setString(2, user.getEmail());
             ps.setString(3, user.getPassword());
             ps.setString(4, user.getRole());
-            ps.executeUpdate();
+            if (ps.executeUpdate() != 1) {
+                throw new SQLException("User registration did not insert a row.");
+            }
+
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (!keys.next()) {
+                    throw new SQLException("User registration did not return a generated ID.");
+                }
+                user.setUserId(keys.getInt(1));
+            }
 
         } catch (SQLException e) {
             throw new DatabaseException("Error registering user.", e);
@@ -50,6 +60,21 @@ public class UserDAO implements Repository<User> {
         return null;
     }
 
+    public void updatePasswordHash(int userId, String passwordHash) throws DatabaseException {
+        String sql = "UPDATE users SET password = ? WHERE user_id = ?";
+
+        try (Connection con = DBConnection.getInstance().getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, passwordHash);
+            ps.setInt(2, userId);
+            if (ps.executeUpdate() != 1) {
+                throw new SQLException("User password could not be updated.");
+            }
+        } catch (SQLException e) {
+            throw new DatabaseException("Error updating password hash.", e);
+        }
+    }
+
     public List<User> getAllUsers() throws DatabaseException {
         String sql = "SELECT * FROM users ORDER BY created_at DESC";
         List<User> users = new ArrayList<>();
@@ -59,7 +84,9 @@ public class UserDAO implements Repository<User> {
              ResultSet rs = ps.executeQuery()) {
 
             while (rs.next()) {
-                users.add(mapUser(rs));
+                 User user = mapUser(rs);
+                 user.setPassword(null);
+                 users.add(user);
             }
         } catch (SQLException e) {
             throw new DatabaseException("Error fetching all users.", e);

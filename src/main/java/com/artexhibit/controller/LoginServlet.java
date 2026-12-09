@@ -3,6 +3,7 @@ package com.artexhibit.controller;
 import com.artexhibit.dao.UserDAO;
 import com.artexhibit.exception.DatabaseException;
 import com.artexhibit.model.User;
+import com.artexhibit.util.PasswordUtil;
 import com.artexhibit.util.ValidationUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -39,12 +40,34 @@ public class LoginServlet extends HttpServlet {
             UserDAO userDAO = new UserDAO();
             User user = userDAO.findByEmail(email);
 
-            if (user == null || !password.equals(user.getPassword())) {
+            if (user == null) {
                 request.setAttribute("error", "Invalid email or password.");
                 request.getRequestDispatcher("/login.jsp").forward(request, response);
                 return;
             }
 
+            String storedPassword = user.getPassword();
+            if (PasswordUtil.isBcryptHash(storedPassword)) {
+                if (!PasswordUtil.matches(password, storedPassword)) {
+                    request.setAttribute("error", "Invalid email or password.");
+                    request.getRequestDispatcher("/login.jsp").forward(request, response);
+                    return;
+                }
+            } else if (password.equals(storedPassword) && ValidationUtil.isValidPassword(password)) {
+                String passwordHash = PasswordUtil.hash(password);
+                userDAO.updatePasswordHash(user.getUserId(), passwordHash);
+                user.setPassword(passwordHash);
+            } else {
+                request.setAttribute("error", "Invalid email or password.");
+                request.getRequestDispatcher("/login.jsp").forward(request, response);
+                return;
+            }
+
+            user.setPassword(null);
+            HttpSession existingSession = request.getSession(false);
+            if (existingSession != null) {
+                existingSession.invalidate();
+            }
             HttpSession session = request.getSession(true);
             session.setAttribute("user", user);
 

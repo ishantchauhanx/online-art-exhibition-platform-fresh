@@ -13,6 +13,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
+import java.util.Locale;
 import java.util.List;
 
 @WebServlet("/admin/approval")
@@ -22,15 +23,7 @@ public class AdminApprovalServlet extends HttpServlet {
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
 
-        HttpSession session = request.getSession(false);
-        if (session == null || session.getAttribute("user") == null) {
-            response.sendRedirect(request.getContextPath() + "/login.jsp");
-            return;
-        }
-
-        User user = (User) session.getAttribute("user");
-        if (!"ADMIN".equalsIgnoreCase(user.getRole())) {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Only admin can access this page.");
+        if (!requireAdmin(request, response)) {
             return;
         }
 
@@ -51,16 +44,26 @@ public class AdminApprovalServlet extends HttpServlet {
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
 
+        if (!requireAdmin(request, response)) {
+            return;
+        }
+
         String action = request.getParameter("action");
         String exhibitIdRaw = request.getParameter("exhibitId");
-        if (action == null || exhibitIdRaw == null) {
-            response.sendRedirect(request.getContextPath() + "/adminDashboard.jsp");
+        if (action == null || exhibitIdRaw == null
+                || !("APPROVED".equalsIgnoreCase(action) || "REJECTED".equalsIgnoreCase(action))) {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid exhibition action.");
             return;
         }
 
         try {
             int exhibitId = Integer.parseInt(exhibitIdRaw);
-            String status = "APPROVED".equalsIgnoreCase(action) ? "APPROVED" : "REJECTED";
+            if (exhibitId <= 0) {
+                response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid exhibition ID.");
+                return;
+            }
+
+            String status = action.toUpperCase(Locale.ROOT);
             new ExhibitionDAO().updateStatus(exhibitId, status);
             response.sendRedirect(request.getContextPath() + "/admin/approval");
         } catch (NumberFormatException e) {
@@ -68,5 +71,22 @@ public class AdminApprovalServlet extends HttpServlet {
         } catch (DatabaseException e) {
             throw new ServletException("Error updating exhibition status.", e);
         }
+    }
+
+    private boolean requireAdmin(HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        HttpSession session = request.getSession(false);
+        Object sessionUser = session == null ? null : session.getAttribute("user");
+        if (!(sessionUser instanceof User)) {
+            response.sendRedirect(request.getContextPath() + "/login.jsp");
+            return false;
+        }
+
+        User user = (User) sessionUser;
+        if (!"ADMIN".equalsIgnoreCase(user.getRole())) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Only admin can access this page.");
+            return false;
+        }
+        return true;
     }
 }

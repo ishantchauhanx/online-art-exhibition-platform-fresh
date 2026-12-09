@@ -8,7 +8,7 @@
 <div class="container py-5">
     <div class="alert alert-success text-center">
         <h3>Order placed successfully!</h3>
-        <p>Your artwork purchase was recorded successfully.</p>
+        <p>Your order was recorded. Payment is pending; this project does not process payments.</p>
         <a href="${pageContext.request.contextPath}/gallery" class="btn btn-primary">Continue Shopping</a>
     </div>
 </div>

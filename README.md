@@ -8,7 +8,7 @@ This project is a Java web application for an art exhibition platform built usin
 - Role-based dashboards for Admin, Artist, and Enthusiast
 - Artwork upload and catalog management
 - Exhibition approval workflow
-- Artwork purchase flow
+- Artwork order placement (payment remains pending; no payment gateway is integrated)
 - Feedback and rating submission
 - Session validation and input validation
 
@@ -73,7 +73,7 @@ CREATE TABLE artworks (
     status ENUM('AVAILABLE','SOLD','IN_EXHIBITION') DEFAULT 'AVAILABLE',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (artist_id) REFERENCES users(user_id)
-);
+) ENGINE=InnoDB;
 
 CREATE TABLE exhibitions (
     exhibit_id INT PRIMARY KEY AUTO_INCREMENT,
@@ -103,7 +103,7 @@ CREATE TABLE orders (
     payment_status ENUM('SUCCESS','FAILED','PENDING') DEFAULT 'PENDING',
     FOREIGN KEY (buyer_id) REFERENCES users(user_id),
     FOREIGN KEY (artwork_id) REFERENCES artworks(art_id)
-);
+) ENGINE=InnoDB;
 
 CREATE TABLE feedback (
     feedback_id INT PRIMARY KEY AUTO_INCREMENT,
@@ -117,18 +117,35 @@ CREATE TABLE feedback (
 );
 ```
 
+Checkout uses a database transaction across `artworks` and `orders`; both tables must use InnoDB. For an existing database, run:
+
+```sql
+ALTER TABLE artworks ENGINE=InnoDB;
+ALTER TABLE orders ENGINE=InnoDB;
+```
+
+## Account Security
+
+- Passwords are stored as BCrypt hashes. Existing plaintext passwords are upgraded to BCrypt after that account successfully logs in; users who have not logged in yet still need their password migrated. For a fresh install, accounts created through registration can only choose Artist or Enthusiast.
+- Admin accounts must be provisioned by the database owner. Register a normal account, then assign its role in MySQL Workbench:
+
+```sql
+UPDATE users SET role = 'ADMIN' WHERE email = 'admin@example.com';
+```
+
+- Passwords must be at least 6 characters and no more than 72 UTF-8 bytes.
+- Orders are created with `PENDING` payment status. This project records orders but does not process payments.
+
 ## Configuration
 
-Update database credentials in `src/main/java/com/artexhibit/config/DBConnection.java`.
-
-The application reads credentials from environment variables so secrets are not committed:
+The application reads credentials from environment variables so secrets are not committed. Set them before starting Tomcat:
 
 ```powershell
 $env:ART_DB_USERNAME = "root"
 $env:ART_DB_PASSWORD = "your_mysql_password"
 ```
 
-For a local MySQL installation with no password, leave `ART_DB_PASSWORD` empty. Set these variables before starting Tomcat.
+For a local MySQL installation with no password, leave `ART_DB_PASSWORD` empty.
 
 ```java
 private static final String URL =
@@ -142,6 +159,11 @@ mvn clean package
 ```
 
 Then deploy the generated WAR file from `target/art-exhibition-platform.war` to Apache Tomcat 9/10.
+Run the password utility tests with:
+
+```bash
+mvn test
+```
 
 Open:
 

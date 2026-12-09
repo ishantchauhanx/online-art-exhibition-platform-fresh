@@ -14,17 +14,54 @@ import java.util.List;
 
 public class OrderDAO {
 
-    public void placeOrder(int buyerId, int artworkId, BigDecimal amount) throws DatabaseException {
-        String sql = "INSERT INTO orders (buyer_id, artwork_id, amount, payment_status) VALUES (?, ?, ?, 'SUCCESS')";
+    public boolean placeOrder(int buyerId, int artworkId) throws DatabaseException {
+        String updateArtwork = "UPDATE artworks SET status = 'SOLD' "
+                + "WHERE art_id = ? AND status = 'AVAILABLE'";
+        String selectPrice = "SELECT price FROM artworks WHERE art_id = ?";
+        String insertOrder = "INSERT INTO orders (buyer_id, artwork_id, amount, payment_status) "
+                + "VALUES (?, ?, ?, 'PENDING')";
 
-        try (Connection con = DBConnection.getInstance().getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, buyerId);
-            ps.setInt(2, artworkId);
-            ps.setBigDecimal(3, amount);
-            ps.executeUpdate();
+        try (Connection con = DBConnection.getInstance().getConnection()) {
+            con.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = con.prepareStatement(updateArtwork)) {
+                    ps.setInt(1, artworkId);
+                    if (ps.executeUpdate() != 1) {
+                        con.rollback();
+                        return false;
+                    }
+                }
+
+                BigDecimal amount;
+                try (PreparedStatement ps = con.prepareStatement(selectPrice)) {
+                    ps.setInt(1, artworkId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new SQLException("Artwork disappeared during checkout.");
+                        }
+                        amount = rs.getBigDecimal("price");
+                    }
+                }
+
+                try (PreparedStatement ps = con.prepareStatement(insertOrder)) {
+                    ps.setInt(1, buyerId);
+                    ps.setInt(2, artworkId);
+                    ps.setBigDecimal(3, amount);
+                    ps.executeUpdate();
+                }
+
+                con.commit();
+                return true;
+            } catch (SQLException e) {
+                try {
+                    con.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                throw new DatabaseException("Error placing order.", e);
+            }
         } catch (SQLException e) {
-            throw new DatabaseException("Error placing order.", e);
+            throw new DatabaseException("Error opening checkout transaction.", e);
         }
     }
 

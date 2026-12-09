@@ -41,6 +41,11 @@ public class CheckoutServlet extends HttpServlet {
 
         try {
             int artworkId = Integer.parseInt(artIdRaw);
+            if (artworkId <= 0) {
+                response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid artwork ID.");
+                return;
+            }
+
             ArtworkDAO artworkDAO = new ArtworkDAO();
             Artwork artwork = artworkDAO.getArtworkById(artworkId);
 
@@ -54,8 +59,10 @@ public class CheckoutServlet extends HttpServlet {
                 return;
             }
 
-            new OrderDAO().placeOrder(user.getUserId(), artworkId, artwork.getPrice());
-            artworkDAO.markAsSold(artworkId);
+            if (!new OrderDAO().placeOrder(user.getUserId(), artworkId)) {
+                response.sendError(HttpServletResponse.SC_CONFLICT, "This artwork is no longer available.");
+                return;
+            }
             response.sendRedirect(request.getContextPath() + "/orderSuccess.jsp");
 
         } catch (NumberFormatException e) {

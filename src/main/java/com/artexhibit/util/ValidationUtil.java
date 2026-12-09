@@ -1,5 +1,6 @@
 package com.artexhibit.util;
 
+import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
 public class ValidationUtil {
@@ -15,7 +16,9 @@ public class ValidationUtil {
     }
 
     public static boolean isValidPassword(String password) {
-        return !isBlank(password) && password.length() >= 6;
+        return !isBlank(password)
+                && password.length() >= 6
+                && password.getBytes(StandardCharsets.UTF_8).length <= 72;
     }
 
     public static String trimToNull(String value) {

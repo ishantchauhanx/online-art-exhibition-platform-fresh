@@ -35,7 +35,6 @@
                             <select name="role" class="form-select" required>
                                 <option value="ARTIST">Artist</option>
                                 <option value="ENTHUSIAST">Art Enthusiast</option>
-                                <option value="ADMIN">Admin</option>
                             </select>
                         </div>
                         <button type="submit" class="btn btn-primary w-100">Register</button>
